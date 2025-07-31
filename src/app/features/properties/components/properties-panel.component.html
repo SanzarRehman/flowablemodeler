@@ -161,6 +161,40 @@
         </div>
       </div>
     </div>
+
+    <!-- Execution Listeners Section -->
+    <div class="listeners-section" *ngIf="supportsExecutionListeners()">
+      <div class="section-header">
+        <h4 class="section-title">
+          <i class="fas fa-bolt"></i>
+          Execution Listeners
+        </h4>
+      </div>
+      <div class="section-content">
+        <app-execution-listener-panel
+          [element]="selectedElement"
+          [listeners]="currentProperties.executionListeners || []"
+          (listenersChange)="onExecutionListenersChange($event)">
+        </app-execution-listener-panel>
+      </div>
+    </div>
+
+    <!-- Task Listeners Section -->
+    <div class="listeners-section" *ngIf="supportsTaskListeners()">
+      <div class="section-header">
+        <h4 class="section-title">
+          <i class="fas fa-user-check"></i>
+          Task Listeners
+        </h4>
+      </div>
+      <div class="section-content">
+        <app-task-listener-panel
+          [element]="selectedElement"
+          [listeners]="currentProperties.taskListeners || []"
+          (listenersChange)="onTaskListenersChange($event)">
+        </app-task-listener-panel>
+      </div>
+    </div>
   </div>
 </div>
 

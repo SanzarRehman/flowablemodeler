@@ -1,13 +1,16 @@
 import { Component, Input, OnInit, OnDestroy, OnChanges, SimpleChanges, Output, EventEmitter } from '@angular/core';
 import { FormBuilder, FormGroup, FormControl, Validators, AbstractControl } from '@angular/forms';
 import { Subject, debounceTime, distinctUntilChanged, takeUntil } from 'rxjs';
+import { is } from 'bpmn-js/lib/util/ModelUtil';
 
 import { FlowablePropertiesService } from '../services/flowable-properties.service';
 import {
     FlowableProperties,
     PropertySchema,
     ValidationResult,
-    FlowableElementType
+    FlowableElementType,
+    ExecutionListener,
+    TaskListener
 } from '../models/flowable-properties.interface';
 
 @Component({
@@ -27,6 +30,9 @@ export class PropertiesPanelComponent implements OnInit, OnDestroy, OnChanges {
     validationResult: ValidationResult = { valid: true, errors: [], warnings: [] };
     propertyGroups: { [key: string]: PropertySchema[] } = {};
     expandedGroups: Set<string> = new Set(['General']);
+
+    // Current properties state
+    currentProperties: FlowableProperties = {};
 
     private destroy$ = new Subject<void>();
     private readonly DEBOUNCE_TIME = 300;
@@ -61,6 +67,9 @@ export class PropertiesPanelComponent implements OnInit, OnDestroy, OnChanges {
             this.clearPanel();
             return;
         }
+
+        // Update current properties state
+        this.currentProperties = { ...this.properties };
 
         // Get property schemas for the element type
         this.propertySchemas = this.flowablePropertiesService.getPropertiesSchema(this.elementType);
@@ -288,5 +297,47 @@ export class PropertiesPanelComponent implements OnInit, OnDestroy, OnChanges {
     // Check if form has unsaved changes
     hasUnsavedChanges(): boolean {
         return this.propertiesForm.dirty;
+    }
+
+    // Listener Support Methods
+    supportsExecutionListeners(): boolean {
+        if (!this.selectedElement) {
+            return false;
+        }
+
+        // Execution listeners are supported on activities, gateways, and events
+        return is(this.selectedElement, 'bpmn:Activity') ||
+               is(this.selectedElement, 'bpmn:Gateway') ||
+               is(this.selectedElement, 'bpmn:Event') ||
+               is(this.selectedElement, 'bpmn:Process');
+    }
+
+    supportsTaskListeners(): boolean {
+        if (!this.selectedElement) {
+            return false;
+        }
+
+        // Task listeners are only supported on User Tasks
+        return is(this.selectedElement, 'bpmn:UserTask');
+    }
+
+    onExecutionListenersChange(listeners: ExecutionListener[]): void {
+        this.currentProperties = {
+            ...this.currentProperties,
+            executionListeners: listeners
+        };
+
+        this.validateProperties(this.currentProperties);
+        this.propertiesChange.emit(this.currentProperties);
+    }
+
+    onTaskListenersChange(listeners: TaskListener[]): void {
+        this.currentProperties = {
+            ...this.currentProperties,
+            taskListeners: listeners
+        };
+
+        this.validateProperties(this.currentProperties);
+        this.propertiesChange.emit(this.currentProperties);
     }
 }

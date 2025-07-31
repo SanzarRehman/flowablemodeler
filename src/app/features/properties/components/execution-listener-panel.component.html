@@ -1,0 +1,265 @@
+<div class="execution-listener-panel">
+  <!-- Panel Header -->
+  <div class="panel-header">
+    <h3 class="panel-title">
+      <i class="fas fa-play-circle"></i>
+      Execution Listeners
+    </h3>
+    <button type="button" 
+            class="btn btn-outline-primary btn-sm add-listener-btn"
+            (click)="addListener()">
+      <i class="fas fa-plus"></i>
+      Add Listener
+    </button>
+  </div>
+
+  <!-- Listeners List -->
+  <div class="listeners-list" *ngIf="listeners.length > 0">
+    <div class="listener-item" *ngFor="let listener of listeners; let i = index">
+      <div class="listener-content">
+        <div class="listener-summary">
+          <span class="event-badge" 
+                [ngClass]="{
+                  'event-start': listener.event === 'start',
+                  'event-end': listener.event === 'end',
+                  'event-take': listener.event === 'take'
+                }">
+            {{ listener.event }}
+          </span>
+          <span class="listener-description">
+            {{ getListenerSummary(listener) }}
+          </span>
+          <span class="event-hint" 
+                [attr.title]="'Event: ' + listener.event">
+            <i class="fas fa-info-circle"></i>
+          </span>
+        </div>
+        <div class="listener-actions">
+          <button type="button" 
+                  class="btn btn-outline-secondary btn-sm"
+                  (click)="editListener(i)"
+                  title="Edit listener">
+            <i class="fas fa-edit"></i>
+          </button>
+          <button type="button" 
+                  class="btn btn-outline-danger btn-sm"
+                  (click)="deleteListener(i)"
+                  title="Delete listener">
+            <i class="fas fa-trash"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- No Listeners Message -->
+  <div class="no-listeners" *ngIf="listeners.length === 0">
+    <div class="no-listeners-content">
+      <div class="no-listeners-icon">
+        <i class="fas fa-play-circle"></i>
+      </div>
+      <div class="no-listeners-text">No execution listeners configured</div>
+      <p class="no-listeners-hint">
+        Add execution listeners to handle process execution events like start, end, and take.
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- Listener Configuration Modal -->
+<div class="modal" 
+     [class.show]="showListenerDialog" 
+     *ngIf="showListenerDialog"
+     (click)="closeListenerDialog()">
+  <div class="modal-dialog" (click)="$event.stopPropagation()">
+    <div class="modal-content">
+      <!-- Modal Header -->
+      <div class="modal-header">
+        <h4 class="modal-title">
+          <i class="fas fa-play-circle"></i>
+          {{ isEditMode ? 'Edit' : 'Add' }} Execution Listener
+        </h4>
+        <button type="button" 
+                class="btn-close" 
+                (click)="closeListenerDialog()"
+                aria-label="Close"></button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="modal-body">
+        <form [formGroup]="listenerForm" (ngSubmit)="saveListener()">
+          <!-- Event Type -->
+          <div class="form-group">
+            <label class="form-label required">Event</label>
+            <select class="form-control" formControlName="event">
+              <option *ngFor="let eventType of eventTypes" [value]="eventType.value">
+                {{ eventType.label }}
+              </option>
+            </select>
+            <div class="form-text">
+              <small class="text-muted">
+                Select when this listener should be triggered during process execution.
+              </small>
+            </div>
+          </div>
+
+          <!-- Implementation Type -->
+          <div class="form-group">
+            <label class="form-label required">Implementation Type</label>
+            <select class="form-control" formControlName="implementationType">
+              <option *ngFor="let implType of implementationTypes" [value]="implType.value">
+                {{ implType.label }}
+              </option>
+            </select>
+            <div class="form-text">
+              <small class="text-muted">
+                Choose how the listener logic will be implemented.
+              </small>
+            </div>
+          </div>
+
+          <!-- Implementation Details -->
+          <div class="form-group" *ngIf="!isScriptImplementation()">
+            <label class="form-label required">{{ getImplementationLabel() }}</label>
+            <input type="text" 
+                   class="form-control"
+                   formControlName="implementation"
+                   [placeholder]="getImplementationPlaceholder()"
+                   [class.is-invalid]="listenerForm.get('implementation')?.invalid && listenerForm.get('implementation')?.touched">
+            <div class="invalid-feedback" 
+                 *ngIf="listenerForm.get('implementation')?.invalid && listenerForm.get('implementation')?.touched">
+              This field is required.
+            </div>
+          </div>
+
+          <!-- Script Implementation -->
+          <div *ngIf="isScriptImplementation()">
+            <div class="form-group">
+              <label class="form-label required">Script Format</label>
+              <select class="form-control" formControlName="scriptFormat">
+                <option *ngFor="let format of scriptFormats" [value]="format.value">
+                  {{ format.label }}
+                </option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label required">Script Content</label>
+              <textarea class="form-control script-editor"
+                        formControlName="scriptContent"
+                        placeholder="Enter your script code here..."
+                        rows="8"
+                        [class.is-invalid]="listenerForm.get('scriptContent')?.invalid && listenerForm.get('scriptContent')?.touched"></textarea>
+              <div class="invalid-feedback" 
+                   *ngIf="listenerForm.get('scriptContent')?.invalid && listenerForm.get('scriptContent')?.touched">
+                Script content is required.
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Script Resource</label>
+              <input type="text" 
+                     class="form-control"
+                     formControlName="scriptResource"
+                     placeholder="path/to/script.js (optional)">
+              <div class="form-text">
+                <small class="text-muted">
+                  Optional: Path to external script file instead of inline script.
+                </small>
+              </div>
+            </div>
+          </div>
+
+          <!-- Fields Section -->
+          <div class="fields-section">
+            <div class="fields-header">
+              <h5 class="fields-title">
+                <i class="fas fa-list"></i>
+                Fields
+              </h5>
+              <button type="button" 
+                      class="btn btn-outline-primary btn-sm add-field-btn"
+                      (click)="addField()">
+                <i class="fas fa-plus"></i>
+                Add Field
+              </button>
+            </div>
+
+            <div class="fields-list" *ngIf="fieldsArray.length > 0" formArrayName="fields">
+              <div class="field-item" *ngFor="let field of fieldsArray.controls; let i = index" [formGroupName]="i">
+                <div class="field-content">
+                  <div class="row">
+                    <div class="col-md-4">
+                      <label class="form-label">Field Name</label>
+                      <input type="text" 
+                             class="form-control form-control-sm"
+                             formControlName="name"
+                             placeholder="Field name"
+                             [class.is-invalid]="hasFieldError(i, 'name')">
+                      <div class="invalid-feedback" *ngIf="hasFieldError(i, 'name')">
+                        {{ getFieldError(i, 'name') }}
+                      </div>
+                    </div>
+                    <div class="col-md-3">
+                      <label class="form-label">Value Type</label>
+                      <select class="form-control form-control-sm" formControlName="valueType">
+                        <option value="string">String</option>
+                        <option value="expression">Expression</option>
+                      </select>
+                    </div>
+                    <div class="col-md-4">
+                      <label class="form-label">Value</label>
+                      <input *ngIf="getFieldFormGroup(i).get('valueType')?.value === 'string'"
+                             type="text" 
+                             class="form-control form-control-sm"
+                             formControlName="stringValue"
+                             placeholder="String value"
+                             [class.is-invalid]="getFieldFormGroup(i).get('valueType')?.value === 'string' && isFieldValueRequired(i)">
+                      <input *ngIf="getFieldFormGroup(i).get('valueType')?.value === 'expression'"
+                             type="text" 
+                             class="form-control form-control-sm"
+                             formControlName="expression"
+                             placeholder="${expression}"
+                             [class.is-invalid]="getFieldFormGroup(i).get('valueType')?.value === 'expression' && isFieldValueRequired(i)">
+                      <div class="invalid-feedback" *ngIf="isFieldValueRequired(i)">
+                        Value is required
+                      </div>
+                    </div>
+                    <div class="col-md-1">
+                      <label class="form-label">&nbsp;</label>
+                      <button type="button" 
+                              class="btn btn-outline-danger btn-sm w-100"
+                              (click)="deleteField(i)"
+                              title="Delete field">
+                        <i class="fas fa-trash"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="no-fields" *ngIf="fieldsArray.length === 0">
+              No fields configured. Fields allow you to pass parameters to your listener implementation.
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="modal-footer">
+        <button type="button" 
+                class="btn btn-secondary"
+                (click)="closeListenerDialog()">
+          Cancel
+        </button>
+        <button type="button" 
+                class="btn btn-primary"
+                (click)="saveListener()"
+                [disabled]="listenerForm.invalid">
+          {{ isEditMode ? 'Update' : 'Add' }} Listener
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

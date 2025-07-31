@@ -113,6 +113,91 @@ export interface FlowableProperties extends
   inputOutput?: InputOutput;
   executionListeners?: ExecutionListener[];
   taskListeners?: TaskListener[];
+  formProperties?: FormProperty[];
+  formData?: FormData;
+  
+  // Additional Flowable-specific properties
+  fields?: FlowableField[];
+  script?: FlowableScript;
+  
+  // Call Activity properties
+  calledElement?: string;
+  calledElementBinding?: 'latest' | 'deployment' | 'version' | 'versionTag';
+  calledElementVersion?: string;
+  calledElementVersionTag?: string;
+  calledElementTenantId?: string;
+  caseRef?: string;
+  caseBinding?: 'latest' | 'deployment' | 'version';
+  caseVersion?: string;
+  caseTenantId?: string;
+  variableMappingClass?: string;
+  variableMappingDelegateExpression?: string;
+  
+  // External Task properties
+  topic?: string;
+  taskPriority?: string;
+  
+  // Error Event properties
+  errorCodeVariable?: string;
+  errorMessageVariable?: string;
+  errorMessage?: string;
+  
+  // Escalation Event properties
+  escalationCodeVariable?: string;
+  
+  // Signal Event properties
+  signalAsync?: boolean;
+  
+  // Conditional Event properties
+  variableName?: string;
+  variableEvent?: string;
+  
+  // Timer Event properties
+  timerEventDefinition?: string;
+  
+  // Multi-instance properties
+  collection?: string;
+  elementVariable?: string;
+  isSequential?: boolean;
+  loopCardinality?: string;
+  completionCondition?: string;
+  
+  // Template properties
+  modelerTemplate?: string;
+  
+  // Initiator properties
+  initiator?: string;
+  
+  // Script Task properties
+  scriptFormat?: string;
+  scriptContent?: string;
+  resource?: string;
+  
+  // Connector properties
+  connector?: Connector;
+  
+  // Failed Job Retry
+  failedJobRetryTimeCycle?: string;
+  
+  // Process properties
+  isStartableInTasklist?: boolean;
+  
+  // Custom properties
+  properties?: FlowableProperty[];
+}
+
+// Field for listeners and service tasks
+export interface FlowableField {
+  name: string;
+  expression?: string;
+  stringValue?: string;
+}
+
+// Script definition
+export interface FlowableScript {
+  scriptFormat: string;
+  resource?: string;
+  value: string;
 }
 
 // Execution and Task Listeners
@@ -121,10 +206,8 @@ export interface ExecutionListener {
   class?: string;
   expression?: string;
   delegateExpression?: string;
-  script?: {
-    scriptFormat: string;
-    value: string;
-  };
+  script?: FlowableScript;
+  fields?: FlowableField[];
 }
 
 export interface TaskListener {
@@ -132,10 +215,59 @@ export interface TaskListener {
   class?: string;
   expression?: string;
   delegateExpression?: string;
-  script?: {
-    scriptFormat: string;
-    value: string;
-  };
+  script?: FlowableScript;
+  fields?: FlowableField[];
+}
+
+// Form Properties
+export interface FormProperty {
+  id: string;
+  name: string;
+  type: string;
+  required?: string;
+  readable?: string;
+  writable?: string;
+  variable?: string;
+  expression?: string;
+  datePattern?: string;
+  default?: string;
+}
+
+export interface FormField {
+  id: string;
+  label: string;
+  type: string;
+  datePattern?: string;
+  defaultValue?: string;
+  properties?: { [key: string]: string };
+  validation?: FormValidation;
+}
+
+export interface FormValidation {
+  constraints: FormConstraint[];
+}
+
+export interface FormConstraint {
+  name: string;
+  config: string;
+}
+
+export interface FormData {
+  fields: FormField[];
+  businessKey?: string;
+}
+
+// Connector interface
+export interface Connector {
+  connectorId: string;
+  inputOutput?: InputOutput;
+}
+
+// Custom Property interface
+export interface FlowableProperty {
+  id?: string;
+  name: string;
+  value: string;
 }
 
 // Property schema definition for dynamic form generation

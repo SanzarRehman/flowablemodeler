@@ -64,9 +64,9 @@ import { Component, Input } from '@angular/core';
       width: 350px;
       background-color: #f8f9fa;
       border-left: 1px solid #e9ecef;
-      overflow: hidden;
       display: flex;
       flex-direction: column;
+      height: 100%;
     }
 
     @media (max-width: 768px) {
