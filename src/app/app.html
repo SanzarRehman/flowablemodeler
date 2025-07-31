@@ -1,0 +1,41 @@
+<div class="app-container">
+  <header class="app-header">
+    <div class="header-content">
+      <div class="logo-section">
+        <h1 class="app-title">Flowable Modeler</h1>
+        <p class="app-subtitle">BPMN & DMN Visual Designer</p>
+      </div>
+      
+      <nav class="main-navigation" role="navigation" aria-label="Main navigation">
+        <button 
+          class="nav-button"
+          [class.active]="currentMode() === 'bpmn'"
+          (click)="switchMode('bpmn')"
+          type="button"
+          aria-label="Switch to BPMN modeler">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+          </svg>
+          BPMN
+        </button>
+        
+        <button 
+          class="nav-button"
+          [class.active]="currentMode() === 'dmn'"
+          (click)="switchMode('dmn')"
+          type="button"
+          aria-label="Switch to DMN modeler">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M3 3h18v18H3V3zm16 16V5H5v14h14zM7 7h10v2H7V7zm0 4h10v2H7v-2zm0 4h7v2H7v-2z"/>
+          </svg>
+          DMN
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="app-main" style="
+    height: -webkit-fill-available" role="main">
+    <router-outlet />
+  </main>
+</div>

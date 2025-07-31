@@ -1,0 +1,189 @@
+/* Global styles for Flowable Modeler */
+
+/* Import BPMN.js styles */
+@import 'bpmn-js/dist/assets/diagram-js.css';
+@import 'bpmn-js/dist/assets/bpmn-js.css';
+@import 'bpmn-js/dist/assets/bpmn-font/css/bpmn.css';
+@import 'bpmn-js/dist/assets/bpmn-font/css/bpmn-codes.css';
+@import 'bpmn-js/dist/assets/bpmn-font/css/bpmn-embedded.css';
+
+/* CSS Reset and Base Styles */
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  line-height: 1.5;
+  color: #212529;
+  background-color: #ffffff;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Ensure router-outlet components take full height */
+router-outlet + * {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Ensure Angular components take full height */
+app-bpmn-modeler,
+app-dmn-modeler {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Focus styles for accessibility */
+*:focus {
+  outline: 2px solid #667eea;
+  outline-offset: 2px;
+}
+
+*:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Button reset */
+button {
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  margin: 0;
+}
+
+/* Utility classes */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* High contrast mode support */
+@media (prefers-contrast: high) {
+  body {
+    background-color: #ffffff;
+    color: #000000;
+  }
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* BPMN.js Custom Styles */
+.djs-palette {
+  background: white;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.djs-palette .djs-palette-entries {
+  background: white;
+}
+
+.djs-palette .entry {
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 2px;
+  transition: background-color 0.2s ease;
+}
+
+.djs-palette .entry:hover {
+  background-color: #f5f5f5;
+}
+
+.djs-palette .entry.highlighted {
+  background-color: #e3f2fd;
+}
+
+/* Context pad styling */
+.djs-context-pad {
+  background: white;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.djs-context-pad .entry {
+  cursor: pointer;
+  border-radius: 2px;
+  transition: background-color 0.2s ease;
+}
+
+.djs-context-pad .entry:hover {
+  background-color: #f5f5f5;
+}
+
+/* Popup menu styling */
+.djs-popup {
+  background: white;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.djs-popup .entry {
+  cursor: pointer;
+  padding: 8px 12px;
+  transition: background-color 0.2s ease;
+}
+
+.djs-popup .entry:hover {
+  background-color: #f5f5f5;
+}
+
+/* Selection outline */
+.djs-element.selected .djs-outline {
+  stroke: #1976d2;
+  stroke-width: 2px;
+}
+
+/* Resize handles */
+.djs-resize-handle {
+  fill: #1976d2;
+  stroke: white;
+  stroke-width: 1px;
+}
+
+.djs-resize-handle:hover {
+  fill: #1565c0;
+}
+
+/* Connection waypoints */
+.djs-connection .djs-visual > path {
+  stroke: #333;
+  stroke-width: 2px;
+}
+
+.djs-connection.selected .djs-visual > path {
+  stroke: #1976d2;
+}
+
+/* Hide bpmn.io watermark */
+.bjs-powered-by {
+  display: none !important;
+}
