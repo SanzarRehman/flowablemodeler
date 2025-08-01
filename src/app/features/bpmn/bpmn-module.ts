@@ -3,17 +3,17 @@ import { CommonModule } from '@angular/common';
 
 import { BpmnRoutingModule } from './bpmn-routing-module';
 import { BpmnModelerComponent } from './components/bpmn-modeler.component';
-import { PropertiesModule } from '../properties/properties-module';
+import { BpmnPropertiesPanelComponent } from './components/bpmn-properties-panel.component';
 import { SharedModule } from '../../shared/shared-module';
 
 @NgModule({
   declarations: [
-    BpmnModelerComponent
+    BpmnModelerComponent,
+    BpmnPropertiesPanelComponent
   ],
   imports: [
     CommonModule,
     BpmnRoutingModule,
-    PropertiesModule,
     SharedModule
   ]
 })

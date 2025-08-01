@@ -1,709 +1,873 @@
-import { is } from 'bpmn-js/lib/util/ModelUtil';
 import { 
-  FlowableProperties, 
-  FlowableElementType, 
-  ExecutionListener, 
-  TaskListener, 
-  InputOutput, 
-  FormProperty, 
-  FlowableField,
-  FlowableScript,
-  FormData,
-  Connector,
-  FlowableProperty
-} from '../../properties/models/flowable-properties.interface';
+  PropertiesProvider
+} from 'bpmn-js-properties-panel';
+
+import { 
+  TextFieldEntry,
+  isTextFieldEntryEdited,
+  TextAreaEntry,
+  isTextAreaEntryEdited,
+  CheckboxEntry,
+  isCheckboxEntryEdited,
+  SelectEntry,
+  isSelectEntryEdited,
+  ListEntry,
+  isListEntryEdited
+} from '@bpmn-io/properties-panel';
+
+import { is } from 'bpmn-js/lib/util/ModelUtil';
 
 /**
- * Flowable Properties Provider for bpmn-js
- * Extends bpmn-js with Flowable-specific properties and behaviors
+ * Flowable Properties Provider for bpmn-js properties panel
+ * Extends the standard BPMN properties with Flowable-specific attributes
  */
-export class FlowablePropertiesProvider {
+export default class FlowablePropertiesProvider {
   
-  constructor(private eventBus: any, private bpmnFactory: any, private elementRegistry: any, private modeling: any) {
-    // Register provider with bpmn-js
-    this.init();
+  constructor(eventBus: any, bpmnFactory: any, elementRegistry: any, translate: any, modeling: any) {
+    this._eventBus = eventBus;
+    this._bpmnFactory = bpmnFactory;
+    this._elementRegistry = elementRegistry;
+    this._translate = translate;
+    this._modeling = modeling;
   }
 
-  private init(): void {
-    // Listen for element updates to sync Flowable properties
-    this.eventBus.on('element.changed', (event: any) => {
-      this.handleElementChanged(event);
+  private _eventBus: any;
+  private _bpmnFactory: any;
+  private _elementRegistry: any;
+  private _translate: any;
+  private _modeling: any;
+
+  getGroups(element: any) {
+    const groups = [];
+
+    // Add Flowable-specific property groups
+    if (this.canHaveFlowableProperties(element)) {
+      groups.push(...this.createFlowableGroups(element));
+    }
+
+    return groups;
+  }
+
+  private canHaveFlowableProperties(element: any): boolean {
+    return is(element, 'bpmn:Task') ||
+           is(element, 'bpmn:ServiceTask') ||
+           is(element, 'bpmn:UserTask') ||
+           is(element, 'bpmn:ScriptTask') ||
+           is(element, 'bpmn:BusinessRuleTask') ||
+           is(element, 'bpmn:SendTask') ||
+           is(element, 'bpmn:ReceiveTask') ||
+           is(element, 'bpmn:ManualTask') ||
+           is(element, 'bpmn:Process') ||
+           is(element, 'bpmn:SequenceFlow') ||
+           is(element, 'bpmn:Gateway');
+  }
+
+  private canHaveListeners(element: any): boolean {
+    return is(element, 'bpmn:Task') ||
+           is(element, 'bpmn:ServiceTask') ||
+           is(element, 'bpmn:UserTask') ||
+           is(element, 'bpmn:ScriptTask') ||
+           is(element, 'bpmn:BusinessRuleTask') ||
+           is(element, 'bpmn:SendTask') ||
+           is(element, 'bpmn:ReceiveTask') ||
+           is(element, 'bpmn:ManualTask') ||
+           is(element, 'bpmn:Process') ||
+           is(element, 'bpmn:SequenceFlow') ||
+           is(element, 'bpmn:Gateway');
+  }
+
+  private createFlowableGroups(element: any) {
+    const groups = [];
+
+    // General Flowable Properties
+    groups.push({
+      id: 'flowable-general',
+      label: this._translate('Flowable'),
+      entries: this.createGeneralFlowableEntries(element)
     });
-  }
 
-  /**
-   * Get Flowable properties from a BPMN element
-   */
-  getFlowableProperties(element: any): FlowableProperties {
-    const businessObject = element.businessObject;
-    const properties: FlowableProperties = {
-      id: businessObject.id,
-      name: businessObject.name
-    };
-
-    // Extract AsyncCapable properties
-    if (this.isAsyncCapable(element)) {
-      properties.async = this.getBooleanExtensionProperty(businessObject, 'async');
-      properties.asyncBefore = this.getBooleanExtensionProperty(businessObject, 'asyncBefore');
-      properties.asyncAfter = this.getBooleanExtensionProperty(businessObject, 'asyncAfter');
-      properties.exclusive = this.getBooleanExtensionProperty(businessObject, 'exclusive');
-      properties.jobPriority = this.getExtensionProperty(businessObject, 'jobPriority');
-    }
-
-    // Extract ServiceTaskLike properties
-    if (this.isServiceTaskLike(element)) {
-      properties.class = this.getExtensionProperty(businessObject, 'class');
-      properties.expression = this.getExtensionProperty(businessObject, 'expression');
-      properties.delegateExpression = this.getExtensionProperty(businessObject, 'delegateExpression');
-      properties.resultVariable = this.getExtensionProperty(businessObject, 'resultVariable');
-      properties.skipExpression = this.getExtensionProperty(businessObject, 'skipExpression');
-      properties.triggerable = this.getExtensionProperty(businessObject, 'triggerable');
-      properties.useLocalScopeForResultVariable = this.getExtensionProperty(businessObject, 'useLocalScopeForResultVariable');
-    }
-
-    // Extract FormSupported properties
-    if (this.isFormSupported(element)) {
-      properties.formKey = this.getExtensionProperty(businessObject, 'formKey');
-      properties.formFieldValidation = this.getBooleanExtensionProperty(businessObject, 'formFieldValidation');
-      properties.formHandlerClass = this.getExtensionProperty(businessObject, 'formHandlerClass');
-    }
-
-    // Extract UserTask specific properties
-    if (is(element, FlowableElementType.USER_TASK)) {
-      properties.assignee = this.getExtensionProperty(businessObject, 'assignee');
-      properties.candidateUsers = this.getExtensionProperty(businessObject, 'candidateUsers');
-      properties.candidateGroups = this.getExtensionProperty(businessObject, 'candidateGroups');
-      properties.dueDate = this.getExtensionProperty(businessObject, 'dueDate');
-      properties.followUpDate = this.getExtensionProperty(businessObject, 'followUpDate');
-      properties.priority = this.getExtensionProperty(businessObject, 'priority');
-      properties.category = this.getExtensionProperty(businessObject, 'category');
-    }
-
-    // Extract Gateway properties
-    if (this.isGateway(element)) {
-      properties.defaultFlow = businessObject.default?.id;
-    }
-
-    // Extract Process properties
-    if (is(element, FlowableElementType.PROCESS)) {
-      properties.isExecutable = businessObject.isExecutable;
-      properties.candidateStarterUsers = this.getExtensionProperty(businessObject, 'candidateStarterUsers');
-      properties.candidateStarterGroups = this.getExtensionProperty(businessObject, 'candidateStarterGroups');
-      properties.versionTag = this.getExtensionProperty(businessObject, 'versionTag');
-      properties.historyLevel = this.getExtensionProperty(businessObject, 'historyLevel');
-      properties.historyTimeToLive = this.getExtensionProperty(businessObject, 'historyTimeToLive');
-    }
-
-    // Extract BusinessRuleTask properties
-    if (is(element, FlowableElementType.BUSINESS_RULE_TASK)) {
-      properties.decisionRef = this.getExtensionProperty(businessObject, 'decisionRef');
-      properties.decisionRefBinding = this.getExtensionProperty(businessObject, 'decisionRefBinding');
-      properties.decisionRefVersion = this.getExtensionProperty(businessObject, 'decisionRefVersion');
-      properties.decisionRefVersionTag = this.getExtensionProperty(businessObject, 'decisionRefVersionTag');
-      properties.decisionRefTenantId = this.getExtensionProperty(businessObject, 'decisionRefTenantId');
-      properties.mapDecisionResult = this.getExtensionProperty(businessObject, 'mapDecisionResult');
-      properties.resultVariable = this.getExtensionProperty(businessObject, 'resultVariable');
-    }
-
-    // Extract ScriptTask properties
-    if (is(element, FlowableElementType.SCRIPT_TASK)) {
-      properties.scriptFormat = businessObject.scriptFormat;
-      properties.scriptContent = businessObject.script;
-      properties.resource = this.getExtensionProperty(businessObject, 'resource');
-      properties.resultVariable = this.getExtensionProperty(businessObject, 'resultVariable');
-    }
-
-    // Extract CallActivity properties
-    if (is(element, FlowableElementType.CALL_ACTIVITY)) {
-      properties.calledElement = businessObject.calledElement;
-      properties.calledElementBinding = this.getExtensionProperty(businessObject, 'calledElementBinding');
-      properties.calledElementVersion = this.getExtensionProperty(businessObject, 'calledElementVersion');
-      properties.calledElementVersionTag = this.getExtensionProperty(businessObject, 'calledElementVersionTag');
-      properties.calledElementTenantId = this.getExtensionProperty(businessObject, 'calledElementTenantId');
-      properties.caseRef = this.getExtensionProperty(businessObject, 'caseRef');
-      properties.caseBinding = this.getExtensionProperty(businessObject, 'caseBinding');
-      properties.caseVersion = this.getExtensionProperty(businessObject, 'caseVersion');
-      properties.caseTenantId = this.getExtensionProperty(businessObject, 'caseTenantId');
-      properties.variableMappingClass = this.getExtensionProperty(businessObject, 'variableMappingClass');
-      properties.variableMappingDelegateExpression = this.getExtensionProperty(businessObject, 'variableMappingDelegateExpression');
-    }
-
-    // Extract External Task properties
-    properties.type = this.getExtensionProperty(businessObject, 'type');
-    properties.topic = this.getExtensionProperty(businessObject, 'topic');
-    properties.taskPriority = this.getExtensionProperty(businessObject, 'taskPriority');
-
-    // Extract Error Event properties
-    properties.errorCodeVariable = this.getExtensionProperty(businessObject, 'errorCodeVariable');
-    properties.errorMessageVariable = this.getExtensionProperty(businessObject, 'errorMessageVariable');
-    properties.errorMessage = this.getExtensionProperty(businessObject, 'errorMessage');
-
-    // Extract Escalation Event properties
-    properties.escalationCodeVariable = this.getExtensionProperty(businessObject, 'escalationCodeVariable');
-
-    // Extract Signal Event properties
-    properties.signalAsync = this.getBooleanExtensionProperty(businessObject, 'async');
-
-    // Extract Conditional Event properties
-    properties.variableName = this.getExtensionProperty(businessObject, 'variableName');
-    properties.variableEvent = this.getExtensionProperty(businessObject, 'variableEvent');
-
-    // Extract Timer Event properties
-    properties.timerEventDefinition = this.getExtensionProperty(businessObject, 'timerEventDefinition');
-
-    // Extract Multi-instance properties
-    properties.collection = this.getExtensionProperty(businessObject, 'collection');
-    properties.elementVariable = this.getExtensionProperty(businessObject, 'elementVariable');
-    properties.isSequential = this.getBooleanExtensionProperty(businessObject, 'isSequential');
-    properties.loopCardinality = this.getExtensionProperty(businessObject, 'loopCardinality');
-    properties.completionCondition = this.getExtensionProperty(businessObject, 'completionCondition');
-
-    // Extract Template properties
-    properties.modelerTemplate = this.getExtensionProperty(businessObject, 'modelerTemplate');
-
-    // Extract Initiator properties
-    if (is(element, FlowableElementType.START_EVENT)) {
-      properties.initiator = this.getExtensionProperty(businessObject, 'initiator');
-    }
-
-    // Extract additional Process properties
-    if (is(element, FlowableElementType.PROCESS)) {
-      properties.isStartableInTasklist = this.getBooleanExtensionProperty(businessObject, 'isStartableInTasklist');
-    }
-
-    // Extract Failed Job Retry
-    properties.failedJobRetryTimeCycle = this.getExtensionProperty(businessObject, 'failedJobRetryTimeCycle');
-
-    // Extract ExecutionListeners
-    properties.executionListeners = this.getExecutionListeners(businessObject);
-
-    // Extract TaskListeners (for UserTasks)
-    if (is(element, FlowableElementType.USER_TASK)) {
-      properties.taskListeners = this.getTaskListeners(businessObject);
-    }
-
-    // Extract InputOutput parameters
-    properties.inputOutput = this.getInputOutput(businessObject);
-
-    // Extract FormProperties and FormData
-    if (this.isFormSupported(element)) {
-      properties.formProperties = this.getFormProperties(businessObject);
-      properties.formData = this.getFormData(businessObject);
-    }
-
-    // Extract Fields
-    properties.fields = this.getFields(businessObject);
-
-    // Extract custom Properties
-    properties.properties = this.getCustomProperties(businessObject);
-
-    // Extract Connector
-    properties.connector = this.getConnector(businessObject);
-
-    return properties;
-  }
-
-  /**
-   * Update Flowable properties on a BPMN element
-   */
-  updateFlowableProperties(element: any, properties: FlowableProperties): void {
-    const businessObject = element.businessObject;
-    const updates: any = {};
-
-    // Update basic properties
-    if (properties.id !== undefined && properties.id !== businessObject.id) {
-      updates.id = properties.id;
-    }
-    if (properties.name !== undefined && properties.name !== businessObject.name) {
-      updates.name = properties.name;
-    }
-
-    // Update AsyncCapable properties
-    if (this.isAsyncCapable(element)) {
-      this.updateExtensionProperty(businessObject, 'async', properties.async);
-      this.updateExtensionProperty(businessObject, 'asyncBefore', properties.asyncBefore);
-      this.updateExtensionProperty(businessObject, 'asyncAfter', properties.asyncAfter);
-      this.updateExtensionProperty(businessObject, 'exclusive', properties.exclusive);
-      this.updateExtensionProperty(businessObject, 'jobPriority', properties.jobPriority);
-    }
-
-    // Update ServiceTaskLike properties
-    if (this.isServiceTaskLike(element)) {
-      this.updateExtensionProperty(businessObject, 'class', properties.class);
-      this.updateExtensionProperty(businessObject, 'expression', properties.expression);
-      this.updateExtensionProperty(businessObject, 'delegateExpression', properties.delegateExpression);
-      this.updateExtensionProperty(businessObject, 'resultVariable', properties.resultVariable);
-      this.updateExtensionProperty(businessObject, 'skipExpression', properties.skipExpression);
-      this.updateExtensionProperty(businessObject, 'triggerable', properties.triggerable);
-      this.updateExtensionProperty(businessObject, 'useLocalScopeForResultVariable', properties.useLocalScopeForResultVariable);
-    }
-
-    // Update FormSupported properties
-    if (this.isFormSupported(element)) {
-      this.updateExtensionProperty(businessObject, 'formKey', properties.formKey);
-      this.updateExtensionProperty(businessObject, 'formFieldValidation', properties.formFieldValidation);
-      this.updateExtensionProperty(businessObject, 'formHandlerClass', properties.formHandlerClass);
-    }
-
-    // Update UserTask specific properties
-    if (is(element, FlowableElementType.USER_TASK)) {
-      this.updateExtensionProperty(businessObject, 'assignee', properties.assignee);
-      this.updateExtensionProperty(businessObject, 'candidateUsers', properties.candidateUsers);
-      this.updateExtensionProperty(businessObject, 'candidateGroups', properties.candidateGroups);
-      this.updateExtensionProperty(businessObject, 'dueDate', properties.dueDate);
-      this.updateExtensionProperty(businessObject, 'followUpDate', properties.followUpDate);
-      this.updateExtensionProperty(businessObject, 'priority', properties.priority);
-      this.updateExtensionProperty(businessObject, 'category', properties.category);
-    }
-
-    // Update Process properties
-    if (is(element, FlowableElementType.PROCESS)) {
-      if (properties.isExecutable !== undefined) {
-        updates.isExecutable = properties.isExecutable;
-      }
-      this.updateExtensionProperty(businessObject, 'candidateStarterUsers', properties.candidateStarterUsers);
-      this.updateExtensionProperty(businessObject, 'candidateStarterGroups', properties.candidateStarterGroups);
-      this.updateExtensionProperty(businessObject, 'versionTag', properties.versionTag);
-      this.updateExtensionProperty(businessObject, 'historyLevel', properties.historyLevel);
-      this.updateExtensionProperty(businessObject, 'historyTimeToLive', properties.historyTimeToLive);
-    }
-
-    // Update BusinessRuleTask properties
-    if (is(element, FlowableElementType.BUSINESS_RULE_TASK)) {
-      this.updateExtensionProperty(businessObject, 'decisionRef', properties.decisionRef);
-      this.updateExtensionProperty(businessObject, 'decisionRefBinding', properties.decisionRefBinding);
-      this.updateExtensionProperty(businessObject, 'decisionRefVersion', properties.decisionRefVersion);
-      this.updateExtensionProperty(businessObject, 'decisionRefVersionTag', properties.decisionRefVersionTag);
-      this.updateExtensionProperty(businessObject, 'decisionRefTenantId', properties.decisionRefTenantId);
-      this.updateExtensionProperty(businessObject, 'mapDecisionResult', properties.mapDecisionResult);
-      this.updateExtensionProperty(businessObject, 'resultVariable', properties.resultVariable);
-    }
-
-    // Apply updates using bpmn-js modeling API
-    if (Object.keys(updates).length > 0) {
-      this.modeling.updateProperties(element, updates);
-    }
-  }
-
-  /**
-   * Check if element supports AsyncCapable properties
-   */
-  public isAsyncCapable(element: any): boolean {
-    return is(element, 'bpmn:Activity') || 
-           is(element, 'bpmn:Gateway') ||
-           is(element, 'bpmn:Event');
-  }
-
-  /**
-   * Check if element supports ServiceTaskLike properties
-   */
-  public isServiceTaskLike(element: any): boolean {
-    return is(element, FlowableElementType.SERVICE_TASK) ||
-           is(element, FlowableElementType.BUSINESS_RULE_TASK) ||
-           is(element, FlowableElementType.SEND_TASK) ||
-           is(element, FlowableElementType.SCRIPT_TASK);
-  }
-
-  /**
-   * Check if element supports FormSupported properties
-   */
-  public isFormSupported(element: any): boolean {
-    return is(element, FlowableElementType.USER_TASK) ||
-           is(element, FlowableElementType.START_EVENT);
-  }
-
-  /**
-   * Check if element is a gateway
-   */
-  private isGateway(element: any): boolean {
-    return is(element, 'bpmn:Gateway');
-  }
-
-  /**
-   * Get extension property value from business object
-   */
-  private getExtensionProperty(businessObject: any, propertyName: string): any {
-    const extensionElements = businessObject.extensionElements;
-    if (!extensionElements) {
-      return undefined;
-    }
-
-    const properties = extensionElements.values?.find((element: any) => 
-      element.$type === 'flowable:Properties'
-    );
-
-    if (!properties) {
-      return undefined;
-    }
-
-    const property = properties.values?.find((prop: any) => 
-      prop.name === propertyName
-    );
-
-    return property?.value;
-  }
-
-  /**
-   * Get boolean extension property value from business object
-   */
-  private getBooleanExtensionProperty(businessObject: any, propertyName: string): boolean | undefined {
-    const value = this.getExtensionProperty(businessObject, propertyName);
-    if (value === undefined || value === null) {
-      return undefined;
-    }
-    return value === 'true' || value === true;
-  }
-
-  /**
-   * Update extension property on business object
-   */
-  private updateExtensionProperty(businessObject: any, propertyName: string, value: any): void {
-    if (value === undefined || value === null || value === '') {
-      this.removeExtensionProperty(businessObject, propertyName);
-      return;
-    }
-
-    // Ensure extension elements exist
-    if (!businessObject.extensionElements) {
-      businessObject.extensionElements = this.bpmnFactory.create('bpmn:ExtensionElements');
-    }
-
-    // Find or create flowable:Properties
-    let properties = businessObject.extensionElements.values?.find((element: any) => 
-      element.$type === 'flowable:Properties'
-    );
-
-    if (!properties) {
-      properties = this.bpmnFactory.create('flowable:Properties');
-      if (!businessObject.extensionElements.values) {
-        businessObject.extensionElements.values = [];
-      }
-      businessObject.extensionElements.values.push(properties);
-    }
-
-    // Find or create the specific property
-    if (!properties.values) {
-      properties.values = [];
-    }
-
-    let property = properties.values.find((prop: any) => prop.name === propertyName);
-    if (!property) {
-      property = this.bpmnFactory.create('flowable:Property', {
-        name: propertyName,
-        value: String(value)
+    // Task-specific properties
+    if (is(element, 'bpmn:UserTask')) {
+      groups.push({
+        id: 'flowable-forms',
+        label: this._translate('Forms'),
+        entries: this.createFormEntries(element)
       });
-      properties.values.push(property);
-    } else {
-      property.value = String(value);
+
+      groups.push({
+        id: 'flowable-assignment',
+        label: this._translate('Assignment'),
+        entries: this.createAssignmentEntries(element)
+      });
     }
+
+    // Service Task specific properties
+    if (is(element, 'bpmn:ServiceTask')) {
+      groups.push({
+        id: 'flowable-implementation',
+        label: this._translate('Implementation'),
+        entries: this.createImplementationEntries(element)
+      });
+    }
+
+    // Listeners
+    if (this.canHaveListeners(element)) {
+      groups.push({
+        id: 'flowable-listeners',
+        label: this._translate('Listeners'),
+        entries: this.createListenerEntries(element)
+      });
+    }
+
+    return groups;
   }
 
-  /**
-   * Remove extension property from business object
-   */
-  private removeExtensionProperty(businessObject: any, propertyName: string): void {
-    const extensionElements = businessObject.extensionElements;
-    if (!extensionElements) {
-      return;
-    }
-
-    const properties = extensionElements.values?.find((element: any) => 
-      element.$type === 'flowable:Properties'
-    );
-
-    if (!properties || !properties.values) {
-      return;
-    }
-
-    const propertyIndex = properties.values.findIndex((prop: any) => 
-      prop.name === propertyName
-    );
-
-    if (propertyIndex >= 0) {
-      properties.values.splice(propertyIndex, 1);
-    }
-
-    // Clean up empty properties container
-    if (properties.values.length === 0) {
-      const propertiesIndex = extensionElements.values.findIndex((element: any) => 
-        element.$type === 'flowable:Properties'
-      );
-      if (propertiesIndex >= 0) {
-        extensionElements.values.splice(propertiesIndex, 1);
+  private createGeneralFlowableEntries(element: any) {
+    return [
+      // Asynchronous execution
+      {
+        id: 'flowable-async',
+        element,
+        component: CheckboxEntry,
+        isEdited: isCheckboxEntryEdited,
+        getValue: () => this.getFlowableProperty(element, 'async') === 'true',
+        setValue: (value: boolean) => this.setFlowableProperty(element, 'async', value ? 'true' : 'false'),
+        label: this._translate('Asynchronous'),
+        description: this._translate('Execute this activity asynchronously')
+      },
+      // Exclusive execution
+      {
+        id: 'flowable-exclusive',
+        element,
+        component: CheckboxEntry,
+        isEdited: isCheckboxEntryEdited,
+        getValue: () => this.getFlowableProperty(element, 'exclusive') !== 'false',
+        setValue: (value: boolean) => this.setFlowableProperty(element, 'exclusive', value ? 'true' : 'false'),
+        label: this._translate('Exclusive'),
+        description: this._translate('Execute this activity exclusively')
       }
-    }
-
-    // Clean up empty extension elements
-    if (extensionElements.values.length === 0) {
-      delete businessObject.extensionElements;
-    }
+    ];
   }
 
-  /**
-   * Handle element changed events
-   */
-  private handleElementChanged(event: any): void {
-    // This can be used to react to element changes and update Flowable properties accordingly
-    // For now, we'll just log the event for debugging
-    console.log('Element changed:', event.element.id, event.element.type);
+  private createFormEntries(element: any) {
+    return [
+      // Form Key
+      {
+        id: 'flowable-form-key',
+        element,
+        component: TextFieldEntry,
+        isEdited: isTextFieldEntryEdited,
+        getValue: () => this.getFlowableProperty(element, 'formKey') || '',
+        setValue: (value: string) => this.setFlowableProperty(element, 'formKey', value),
+        label: this._translate('Form Key'),
+        description: this._translate('Key of the form to render for this user task')
+      },
+      // Form Field Validation
+      {
+        id: 'flowable-form-field-validation',
+        element,
+        component: CheckboxEntry,
+        isEdited: isCheckboxEntryEdited,
+        getValue: () => this.getFlowableProperty(element, 'formFieldValidation') === 'true',
+        setValue: (value: boolean) => this.setFlowableProperty(element, 'formFieldValidation', value ? 'true' : 'false'),
+        label: this._translate('Form Field Validation'),
+        description: this._translate('Enable form field validation')
+      }
+    ];
   }
 
-  /**
-   * Get ExecutionListeners from business object
-   */
-  private getExecutionListeners(businessObject: any): ExecutionListener[] {
-    const extensionElements = businessObject.extensionElements;
+  private createAssignmentEntries(element: any) {
+    return [
+      // Assignee
+      {
+        id: 'flowable-assignee',
+        element,
+        component: TextFieldEntry,
+        isEdited: isTextFieldEntryEdited,
+        getValue: () => this.getFlowableProperty(element, 'assignee') || '',
+        setValue: (value: string) => this.setFlowableProperty(element, 'assignee', value),
+        label: this._translate('Assignee'),
+        description: this._translate('User assigned to this task')
+      },
+      // Candidate Users
+      {
+        id: 'flowable-candidate-users',
+        element,
+        component: TextFieldEntry,
+        isEdited: isTextFieldEntryEdited,
+        getValue: () => this.getFlowableProperty(element, 'candidateUsers') || '',
+        setValue: (value: string) => this.setFlowableProperty(element, 'candidateUsers', value),
+        label: this._translate('Candidate Users'),
+        description: this._translate('Comma-separated list of candidate users')
+      },
+      // Candidate Groups
+      {
+        id: 'flowable-candidate-groups',
+        element,
+        component: TextFieldEntry,
+        isEdited: isTextFieldEntryEdited,
+        getValue: () => this.getFlowableProperty(element, 'candidateGroups') || '',
+        setValue: (value: string) => this.setFlowableProperty(element, 'candidateGroups', value),
+        label: this._translate('Candidate Groups'),
+        description: this._translate('Comma-separated list of candidate groups')
+      },
+      // Due Date
+      {
+        id: 'flowable-due-date',
+        element,
+        component: TextFieldEntry,
+        isEdited: isTextFieldEntryEdited,
+        getValue: () => this.getFlowableProperty(element, 'dueDate') || '',
+        setValue: (value: string) => this.setFlowableProperty(element, 'dueDate', value),
+        label: this._translate('Due Date'),
+        description: this._translate('Due date expression for this task')
+      },
+      // Priority
+      {
+        id: 'flowable-priority',
+        element,
+        component: TextFieldEntry,
+        isEdited: isTextFieldEntryEdited,
+        getValue: () => this.getFlowableProperty(element, 'priority') || '',
+        setValue: (value: string) => this.setFlowableProperty(element, 'priority', value),
+        label: this._translate('Priority'),
+        description: this._translate('Priority of this task')
+      }
+    ];
+  }
+
+  private createImplementationEntries(element: any) {
+    return [
+      // Implementation Type
+      {
+        id: 'flowable-implementation-type',
+        element,
+        component: SelectEntry,
+        isEdited: isSelectEntryEdited,
+        getValue: () => this.getImplementationType(element),
+        setValue: (value: string) => this.setImplementationType(element, value),
+        label: this._translate('Implementation'),
+        getOptions: () => [
+          { value: '', label: this._translate('') },
+          { value: 'class', label: this._translate('Java Class') },
+          { value: 'expression', label: this._translate('Expression') },
+          { value: 'delegateExpression', label: this._translate('Delegate Expression') }
+        ]
+      },
+      // Implementation Value
+      {
+        id: 'flowable-implementation-value',
+        element,
+        component: TextFieldEntry,
+        isEdited: isTextFieldEntryEdited,
+        getValue: () => this.getImplementationValue(element),
+        setValue: (value: string) => this.setImplementationValue(element, value),
+        label: this._translate('Value'),
+        description: this._translate('Implementation value')
+      },
+      // Result Variable
+      {
+        id: 'flowable-result-variable',
+        element,
+        component: TextFieldEntry,
+        isEdited: isTextFieldEntryEdited,
+        getValue: () => this.getFlowableProperty(element, 'resultVariable') || '',
+        setValue: (value: string) => this.setFlowableProperty(element, 'resultVariable', value),
+        label: this._translate('Result Variable'),
+        description: this._translate('Variable to store the result')
+      }
+    ];
+  }
+
+  private createListenerEntries(element: any) {
+    const entries = [];
+    
+    // Show existing execution listeners first
+    const executionListeners = this.getExecutionListeners(element);
+    
+    // Add button to create new execution listener
+    entries.push({
+      id: 'flowable-add-execution-listener-btn',
+      element,
+      component: CheckboxEntry,
+      isEdited: () => false,
+      getValue: () => false,
+      setValue: (value: boolean) => {
+        if (value) {
+          this.addExecutionListener(element);
+          // Reset the checkbox after adding
+          setTimeout(() => {
+            this._modeling.updateProperties(element, {});
+          }, 100);
+        }
+      },
+      label: this._translate('+ Add Execution Listener'),
+      description: this._translate('Check to add a new execution listener')
+    });
+
+    // Show existing execution listeners
+    executionListeners.forEach((listener, index) => {
+      entries.push(...this.createExecutionListenerEntries(element, listener, index));
+    });
+
+    // Add Task Listener Button (for User Tasks)
+    if (is(element, 'bpmn:UserTask')) {
+      const taskListeners = this.getTaskListeners(element);
+      
+      entries.push({
+        id: 'flowable-add-task-listener-btn',
+        element,
+        component: CheckboxEntry,
+        isEdited: () => false,
+        getValue: () => false,
+        setValue: (value: boolean) => {
+          if (value) {
+            this.addTaskListener(element);
+            // Reset the checkbox after adding
+            setTimeout(() => {
+              this._modeling.updateProperties(element, {});
+            }, 100);
+          }
+        },
+        label: this._translate('+ Add Task Listener'),
+        description: this._translate('Check to add a new task listener')
+      });
+
+      // Show existing task listeners
+      taskListeners.forEach((listener, index) => {
+        entries.push(...this.createTaskListenerEntries(element, listener, index));
+      });
+    }
+
+    return entries;
+  }
+
+  private createExecutionListenerEntries(element: any, listener: any, index: number): any[] {
+    return [
+      // Execution Listener Header with Remove Option
+      {
+        id: `execution-listener-header-${index}`,
+        element,
+        component: CheckboxEntry,
+        isEdited: () => false,
+        getValue: () => false,
+        setValue: (value: boolean) => {
+          if (value) {
+            this.removeExecutionListener(element, index);
+          }
+        },
+        label: this._translate(`🗑️ Remove Execution Listener ${index + 1}`),
+        description: this._translate('Check to remove this execution listener')
+      },
+      // Event
+      {
+        id: `execution-listener-event-${index}`,
+        element,
+        component: SelectEntry,
+        isEdited: isSelectEntryEdited,
+        getValue: () => listener.get('event') || 'start',
+        setValue: (value: string) => this.updateExecutionListenerProperty(element, index, 'event', value),
+        label: this._translate(`Listener ${index + 1} - Event`),
+        getOptions: () => [
+          { value: 'start', label: this._translate('Start') },
+          { value: 'end', label: this._translate('End') },
+          { value: 'take', label: this._translate('Take') }
+        ]
+      },
+      // Implementation Type
+      {
+        id: `execution-listener-type-${index}`,
+        element,
+        component: SelectEntry,
+        isEdited: isSelectEntryEdited,
+        getValue: () => this.getExecutionListenerImplementationType(listener),
+        setValue: (value: string) => this.setExecutionListenerImplementationType(element, index, value),
+        label: this._translate(`Listener ${index + 1} - Type`),
+        getOptions: () => [
+          { value: 'class', label: this._translate('Java Class') },
+          { value: 'expression', label: this._translate('Expression') },
+          { value: 'delegateExpression', label: this._translate('Delegate Expression') }
+        ]
+      },
+      // Implementation Value
+      {
+        id: `execution-listener-value-${index}`,
+        element,
+        component: TextFieldEntry,
+        isEdited: isTextFieldEntryEdited,
+        getValue: () => this.getExecutionListenerImplementationValue(listener),
+        setValue: (value: string) => this.setExecutionListenerImplementationValue(element, index, value),
+        label: this._translate(`Listener ${index + 1} - Value`),
+        description: this._translate('Implementation value')
+      }
+    ];
+  }
+
+  private createTaskListenerEntries(element: any, listener: any, index: number): any[] {
+    return [
+      // Task Listener Header with Remove Option
+      {
+        id: `task-listener-header-${index}`,
+        element,
+        component: CheckboxEntry,
+        isEdited: () => false,
+        getValue: () => false,
+        setValue: (value: boolean) => {
+          if (value) {
+            this.removeTaskListener(element, index);
+          }
+        },
+        label: this._translate(`🗑️ Remove Task Listener ${index + 1}`),
+        description: this._translate('Check to remove this task listener')
+      },
+      // Event
+      {
+        id: `task-listener-event-${index}`,
+        element,
+        component: SelectEntry,
+        isEdited: isSelectEntryEdited,
+        getValue: () => listener.get('event') || 'create',
+        setValue: (value: string) => this.updateTaskListenerProperty(element, index, 'event', value),
+        label: this._translate(`Task Listener ${index + 1} - Event`),
+        getOptions: () => [
+          { value: 'create', label: this._translate('Create') },
+          { value: 'assignment', label: this._translate('Assignment') },
+          { value: 'complete', label: this._translate('Complete') },
+          { value: 'delete', label: this._translate('Delete') }
+        ]
+      },
+      // Implementation Type
+      {
+        id: `task-listener-type-${index}`,
+        element,
+        component: SelectEntry,
+        isEdited: isSelectEntryEdited,
+        getValue: () => this.getTaskListenerImplementationType(listener),
+        setValue: (value: string) => this.setTaskListenerImplementationType(element, index, value),
+        label: this._translate(`Task Listener ${index + 1} - Type`),
+        getOptions: () => [
+          { value: 'class', label: this._translate('Java Class') },
+          { value: 'expression', label: this._translate('Expression') },
+          { value: 'delegateExpression', label: this._translate('Delegate Expression') }
+        ]
+      },
+      // Implementation Value
+      {
+        id: `task-listener-value-${index}`,
+        element,
+        component: TextFieldEntry,
+        isEdited: isTextFieldEntryEdited,
+        getValue: () => this.getTaskListenerImplementationValue(listener),
+        setValue: (value: string) => this.setTaskListenerImplementationValue(element, index, value),
+        label: this._translate(`Task Listener ${index + 1} - Value`),
+        description: this._translate('Implementation value')
+      }
+    ];
+  }
+
+  // Execution Listener Management
+  private getExecutionListeners(element: any): any[] {
+    const businessObject = element.businessObject;
+    const extensionElements = businessObject.get('extensionElements');
+    
     if (!extensionElements) {
       return [];
     }
-
-    const listeners = extensionElements.values?.filter((element: any) => 
-      element.$type === 'flowable:ExecutionListener'
-    ) || [];
-
-    return listeners.map((listener: any) => ({
-      event: listener.event,
-      class: listener.class,
-      expression: listener.expression,
-      delegateExpression: listener.delegateExpression,
-      script: listener.script ? {
-        scriptFormat: listener.script.scriptFormat,
-        resource: listener.script.resource,
-        value: listener.script.value
-      } : undefined,
-      fields: this.getListenerFields(listener)
-    }));
-  }
-
-  /**
-   * Get TaskListeners from business object
-   */
-  private getTaskListeners(businessObject: any): TaskListener[] {
-    const extensionElements = businessObject.extensionElements;
-    if (!extensionElements) {
-      return [];
-    }
-
-    const listeners = extensionElements.values?.filter((element: any) => 
-      element.$type === 'flowable:TaskListener'
-    ) || [];
-
-    return listeners.map((listener: any) => ({
-      event: listener.event,
-      class: listener.class,
-      expression: listener.expression,
-      delegateExpression: listener.delegateExpression,
-      script: listener.script ? {
-        scriptFormat: listener.script.scriptFormat,
-        resource: listener.script.resource,
-        value: listener.script.value
-      } : undefined,
-      fields: this.getListenerFields(listener)
-    }));
-  }
-
-  /**
-   * Get InputOutput parameters from business object
-   */
-  private getInputOutput(businessObject: any): InputOutput | undefined {
-    const extensionElements = businessObject.extensionElements;
-    if (!extensionElements) {
-      return undefined;
-    }
-
-    const inputOutput = extensionElements.values?.find((element: any) => 
-      element.$type === 'flowable:InputOutput'
+    
+    const executionListeners = extensionElements.get('values').filter((el: any) => 
+      el.$type === 'flowable:ExecutionListener'
     );
+    
+    return executionListeners || [];
+  }
 
-    if (!inputOutput) {
-      return undefined;
+  private addExecutionListener(element: any): void {
+    const businessObject = element.businessObject;
+    
+    // Create new execution listener
+    const executionListener = this._bpmnFactory.create('flowable:ExecutionListener', {
+      event: 'start',
+      class: ''
+    });
+    
+    // Get or create extension elements
+    let extensionElements = businessObject.get('extensionElements');
+    if (!extensionElements) {
+      extensionElements = this._bpmnFactory.create('bpmn:ExtensionElements');
     }
+    
+    // Add listener to extension elements
+    const values = extensionElements.get('values') || [];
+    values.push(executionListener);
+    extensionElements.set('values', values);
+    
+    // Update the element
+    this._modeling.updateProperties(element, {
+      extensionElements: extensionElements
+    });
+    
+    console.log('Added execution listener:', executionListener);
+  }
 
-    return {
-      inputParameters: inputOutput.inputParameters?.map((param: any) => ({
-        name: param.name,
-        value: param.value,
-        expression: param.expression,
-        stringValue: param.stringValue,
-        script: param.script ? {
-          scriptFormat: param.script.scriptFormat,
-          value: param.script.value
-        } : undefined
-      })) || [],
-      outputParameters: inputOutput.outputParameters?.map((param: any) => ({
-        name: param.name,
-        value: param.value,
-        expression: param.expression,
-        stringValue: param.stringValue,
-        script: param.script ? {
-          scriptFormat: param.script.scriptFormat,
-          value: param.script.value
-        } : undefined
-      })) || []
+  private removeExecutionListener(element: any, index: number): void {
+    const businessObject = element.businessObject;
+    const extensionElements = businessObject.get('extensionElements');
+    
+    if (!extensionElements) {
+      return;
+    }
+    
+    const values = extensionElements.get('values') || [];
+    const executionListeners = values.filter((el: any) => el.$type === 'flowable:ExecutionListener');
+    
+    if (index >= 0 && index < executionListeners.length) {
+      // Remove the listener from values
+      const listenerToRemove = executionListeners[index];
+      const updatedValues = values.filter((el: any) => el !== listenerToRemove);
+      
+      extensionElements.set('values', updatedValues);
+      
+      // Update the element
+      this._modeling.updateProperties(element, {
+        extensionElements: updatedValues.length > 0 ? extensionElements : undefined
+      });
+      
+      console.log('Removed execution listener at index:', index);
+    }
+  }
+
+  private renderExecutionListenerItem(element: any, listener: any, index: number): any[] {
+    return [
+      // Event
+      {
+        id: `execution-listener-event-${index}`,
+        element,
+        component: SelectEntry,
+        isEdited: isSelectEntryEdited,
+        getValue: () => listener.get('event') || '',
+        setValue: (value: string) => this.updateExecutionListenerProperty(element, index, 'event', value),
+        label: this._translate('Event'),
+        getOptions: () => [
+          { value: 'start', label: this._translate('Start') },
+          { value: 'end', label: this._translate('End') },
+          { value: 'take', label: this._translate('Take') }
+        ]
+      },
+      // Implementation Type
+      {
+        id: `execution-listener-type-${index}`,
+        element,
+        component: SelectEntry,
+        isEdited: isSelectEntryEdited,
+        getValue: () => this.getExecutionListenerImplementationType(listener),
+        setValue: (value: string) => this.setExecutionListenerImplementationType(element, index, value),
+        label: this._translate('Type'),
+        getOptions: () => [
+          { value: 'class', label: this._translate('Java Class') },
+          { value: 'expression', label: this._translate('Expression') },
+          { value: 'delegateExpression', label: this._translate('Delegate Expression') }
+        ]
+      },
+      // Implementation Value
+      {
+        id: `execution-listener-value-${index}`,
+        element,
+        component: TextFieldEntry,
+        isEdited: isTextFieldEntryEdited,
+        getValue: () => this.getExecutionListenerImplementationValue(listener),
+        setValue: (value: string) => this.setExecutionListenerImplementationValue(element, index, value),
+        label: this._translate('Value'),
+        description: this._translate('Implementation value')
+      }
+    ];
+  }
+
+  // Task Listener Management
+  private getTaskListeners(element: any): any[] {
+    const businessObject = element.businessObject;
+    const extensionElements = businessObject.get('extensionElements');
+    
+    if (!extensionElements) {
+      return [];
+    }
+    
+    const taskListeners = extensionElements.get('values').filter((el: any) => 
+      el.$type === 'flowable:TaskListener'
+    );
+    
+    return taskListeners || [];
+  }
+
+  private addTaskListener(element: any): void {
+    const businessObject = element.businessObject;
+    
+    // Create new task listener
+    const taskListener = this._bpmnFactory.create('flowable:TaskListener', {
+      event: 'create',
+      class: ''
+    });
+    
+    // Get or create extension elements
+    let extensionElements = businessObject.get('extensionElements');
+    if (!extensionElements) {
+      extensionElements = this._bpmnFactory.create('bpmn:ExtensionElements');
+    }
+    
+    // Add listener to extension elements
+    const values = extensionElements.get('values') || [];
+    values.push(taskListener);
+    extensionElements.set('values', values);
+    
+    // Update the element
+    this._modeling.updateProperties(element, {
+      extensionElements: extensionElements
+    });
+    
+    console.log('Added task listener:', taskListener);
+  }
+
+  private removeTaskListener(element: any, index: number): void {
+    const businessObject = element.businessObject;
+    const extensionElements = businessObject.get('extensionElements');
+    
+    if (!extensionElements) {
+      return;
+    }
+    
+    const values = extensionElements.get('values') || [];
+    const taskListeners = values.filter((el: any) => el.$type === 'flowable:TaskListener');
+    
+    if (index >= 0 && index < taskListeners.length) {
+      // Remove the listener from values
+      const listenerToRemove = taskListeners[index];
+      const updatedValues = values.filter((el: any) => el !== listenerToRemove);
+      
+      extensionElements.set('values', updatedValues);
+      
+      // Update the element
+      this._modeling.updateProperties(element, {
+        extensionElements: updatedValues.length > 0 ? extensionElements : undefined
+      });
+      
+      console.log('Removed task listener at index:', index);
+    }
+  }
+
+  private renderTaskListenerItem(element: any, listener: any, index: number): any[] {
+    return [
+      // Event
+      {
+        id: `task-listener-event-${index}`,
+        element,
+        component: SelectEntry,
+        isEdited: isSelectEntryEdited,
+        getValue: () => listener.get('event') || '',
+        setValue: (value: string) => this.updateTaskListenerProperty(element, index, 'event', value),
+        label: this._translate('Event'),
+        getOptions: () => [
+          { value: 'create', label: this._translate('Create') },
+          { value: 'assignment', label: this._translate('Assignment') },
+          { value: 'complete', label: this._translate('Complete') },
+          { value: 'delete', label: this._translate('Delete') }
+        ]
+      },
+      // Implementation Type
+      {
+        id: `task-listener-type-${index}`,
+        element,
+        component: SelectEntry,
+        isEdited: isSelectEntryEdited,
+        getValue: () => this.getTaskListenerImplementationType(listener),
+        setValue: (value: string) => this.setTaskListenerImplementationType(element, index, value),
+        label: this._translate('Type'),
+        getOptions: () => [
+          { value: 'class', label: this._translate('Java Class') },
+          { value: 'expression', label: this._translate('Expression') },
+          { value: 'delegateExpression', label: this._translate('Delegate Expression') }
+        ]
+      },
+      // Implementation Value
+      {
+        id: `task-listener-value-${index}`,
+        element,
+        component: TextFieldEntry,
+        isEdited: isTextFieldEntryEdited,
+        getValue: () => this.getTaskListenerImplementationValue(listener),
+        setValue: (value: string) => this.setTaskListenerImplementationValue(element, index, value),
+        label: this._translate('Value'),
+        description: this._translate('Implementation value')
+      }
+    ];
+  }
+
+  // Helper methods for execution listeners
+  private updateExecutionListenerProperty(element: any, index: number, property: string, value: string): void {
+    const listeners = this.getExecutionListeners(element);
+    if (index >= 0 && index < listeners.length) {
+      listeners[index].set(property, value);
+      this._modeling.updateProperties(element, {});
+    }
+  }
+
+  private getExecutionListenerImplementationType(listener: any): string {
+    if (listener.get('class')) return 'class';
+    if (listener.get('expression')) return 'expression';
+    if (listener.get('delegateExpression')) return 'delegateExpression';
+    return 'class';
+  }
+
+  private setExecutionListenerImplementationType(element: any, index: number, type: string): void {
+    const listeners = this.getExecutionListeners(element);
+    if (index >= 0 && index < listeners.length) {
+      const listener = listeners[index];
+      
+      // Clear all implementation properties
+      listener.set('class', undefined);
+      listener.set('expression', undefined);
+      listener.set('delegateExpression', undefined);
+      
+      // Set the current implementation value to empty for the new type
+      listener.set(type, '');
+      
+      this._modeling.updateProperties(element, {});
+    }
+  }
+
+  private getExecutionListenerImplementationValue(listener: any): string {
+    return listener.get('class') ||
+           listener.get('expression') ||
+           listener.get('delegateExpression') ||
+           '';
+  }
+
+  private setExecutionListenerImplementationValue(element: any, index: number, value: string): void {
+    const listeners = this.getExecutionListeners(element);
+    if (index >= 0 && index < listeners.length) {
+      const listener = listeners[index];
+      const type = this.getExecutionListenerImplementationType(listener);
+      listener.set(type, value);
+      this._modeling.updateProperties(element, {});
+    }
+  }
+
+  // Helper methods for task listeners
+  private updateTaskListenerProperty(element: any, index: number, property: string, value: string): void {
+    const listeners = this.getTaskListeners(element);
+    if (index >= 0 && index < listeners.length) {
+      listeners[index].set(property, value);
+      this._modeling.updateProperties(element, {});
+    }
+  }
+
+  private getTaskListenerImplementationType(listener: any): string {
+    if (listener.get('class')) return 'class';
+    if (listener.get('expression')) return 'expression';
+    if (listener.get('delegateExpression')) return 'delegateExpression';
+    return 'class';
+  }
+
+  private setTaskListenerImplementationType(element: any, index: number, type: string): void {
+    const listeners = this.getTaskListeners(element);
+    if (index >= 0 && index < listeners.length) {
+      const listener = listeners[index];
+      
+      // Clear all implementation properties
+      listener.set('class', undefined);
+      listener.set('expression', undefined);
+      listener.set('delegateExpression', undefined);
+      
+      // Set the current implementation value to empty for the new type
+      listener.set(type, '');
+      
+      this._modeling.updateProperties(element, {});
+    }
+  }
+
+  private getTaskListenerImplementationValue(listener: any): string {
+    return listener.get('class') ||
+           listener.get('expression') ||
+           listener.get('delegateExpression') ||
+           '';
+  }
+
+  private setTaskListenerImplementationValue(element: any, index: number, value: string): void {
+    const listeners = this.getTaskListeners(element);
+    if (index >= 0 && index < listeners.length) {
+      const listener = listeners[index];
+      const type = this.getTaskListenerImplementationType(listener);
+      listener.set(type, value);
+      this._modeling.updateProperties(element, {});
+    }
+  }
+
+  // Helper methods for getting and setting Flowable properties
+  private getFlowableProperty(element: any, propertyName: string): string | undefined {
+    const businessObject = element.businessObject;
+    return businessObject.get(`flowable:${propertyName}`);
+  }
+
+  private setFlowableProperty(element: any, propertyName: string, value: string | undefined): void {
+    const properties: any = {};
+    properties[`flowable:${propertyName}`] = value;
+    this._modeling.updateProperties(element, properties);
+  }
+
+  private getImplementationType(element: any): string {
+    const businessObject = element.businessObject;
+    if (businessObject.get('flowable:class')) return 'class';
+    if (businessObject.get('flowable:expression')) return 'expression';
+    if (businessObject.get('flowable:delegateExpression')) return 'delegateExpression';
+    return '';
+  }
+
+  private setImplementationType(element: any, type: string): void {
+    const modeling = this._eventBus._modeler.get('modeling');
+    const properties: any = {
+      'flowable:class': undefined,
+      'flowable:expression': undefined,
+      'flowable:delegateExpression': undefined
     };
+    
+    // Clear all implementation properties first
+    modeling.updateProperties(element, properties);
   }
 
-  /**
-   * Get FormProperties from business object
-   */
-  private getFormProperties(businessObject: any): FormProperty[] {
-    const extensionElements = businessObject.extensionElements;
-    if (!extensionElements) {
-      return [];
-    }
-
-    const formProperties = extensionElements.values?.filter((element: any) => 
-      element.$type === 'flowable:FormProperty'
-    ) || [];
-
-    return formProperties.map((prop: any) => ({
-      id: prop.id,
-      name: prop.name,
-      type: prop.type,
-      required: prop.required,
-      readable: prop.readable,
-      writable: prop.writable,
-      variable: prop.variable,
-      expression: prop.expression,
-      datePattern: prop.datePattern,
-      default: prop.default
-    }));
+  private getImplementationValue(element: any): string {
+    const businessObject = element.businessObject;
+    return businessObject.get('flowable:class') ||
+           businessObject.get('flowable:expression') ||
+           businessObject.get('flowable:delegateExpression') ||
+           '';
   }
 
-  /**
-   * Get FormData from business object
-   */
-  private getFormData(businessObject: any): FormData | undefined {
-    const extensionElements = businessObject.extensionElements;
-    if (!extensionElements) {
-      return undefined;
+  private setImplementationValue(element: any, value: string): void {
+    const type = this.getImplementationType(element);
+    if (type) {
+      this.setFlowableProperty(element, type, value);
     }
-
-    const formData = extensionElements.values?.find((element: any) => 
-      element.$type === 'flowable:FormData'
-    );
-
-    if (!formData) {
-      return undefined;
-    }
-
-    return {
-      businessKey: formData.businessKey,
-      fields: formData.fields?.map((field: any) => ({
-        id: field.id,
-        label: field.label,
-        type: field.type,
-        datePattern: field.datePattern,
-        defaultValue: field.defaultValue,
-        properties: field.properties,
-        validation: field.validation ? {
-          constraints: field.validation.constraints?.map((constraint: any) => ({
-            name: constraint.name,
-            config: constraint.config
-          })) || []
-        } : undefined
-      })) || []
-    };
   }
 
-  /**
-   * Get Fields from business object
-   */
-  private getFields(businessObject: any): FlowableField[] {
-    const extensionElements = businessObject.extensionElements;
-    if (!extensionElements) {
-      return [];
+  private getExecutionListenersSummary(element: any): string {
+    const businessObject = element.businessObject;
+    const listeners = businessObject.get('flowable:executionListener') || [];
+    if (listeners.length === 0) {
+      return 'No execution listeners configured';
     }
-
-    const fields = extensionElements.values?.filter((element: any) => 
-      element.$type === 'flowable:Field'
-    ) || [];
-
-    return fields.map((field: any) => ({
-      name: field.name,
-      expression: field.expression,
-      stringValue: field.stringValue
-    }));
+    return `${listeners.length} execution listener(s) configured`;
   }
 
-  /**
-   * Get Fields from listener
-   */
-  private getListenerFields(listener: any): FlowableField[] {
-    if (!listener.fields) {
-      return [];
+  private getTaskListenersSummary(element: any): string {
+    const businessObject = element.businessObject;
+    const listeners = businessObject.get('flowable:taskListener') || [];
+    if (listeners.length === 0) {
+      return 'No task listeners configured';
     }
-
-    return listener.fields.map((field: any) => ({
-      name: field.name,
-      expression: field.expression,
-      stringValue: field.stringValue
-    }));
-  }
-
-  /**
-   * Get custom Properties from business object
-   */
-  private getCustomProperties(businessObject: any): FlowableProperty[] {
-    const extensionElements = businessObject.extensionElements;
-    if (!extensionElements) {
-      return [];
-    }
-
-    const properties = extensionElements.values?.find((element: any) => 
-      element.$type === 'flowable:Properties'
-    );
-
-    if (!properties || !properties.values) {
-      return [];
-    }
-
-    return properties.values.map((prop: any) => ({
-      id: prop.id,
-      name: prop.name,
-      value: prop.value
-    }));
-  }
-
-  /**
-   * Get Connector from business object
-   */
-  private getConnector(businessObject: any): Connector | undefined {
-    const extensionElements = businessObject.extensionElements;
-    if (!extensionElements) {
-      return undefined;
-    }
-
-    const connector = extensionElements.values?.find((element: any) => 
-      element.$type === 'flowable:Connector'
-    );
-
-    if (!connector) {
-      return undefined;
-    }
-
-    return {
-      connectorId: connector.connectorId,
-      inputOutput: connector.inputOutput ? {
-        inputParameters: connector.inputOutput.inputParameters?.map((param: any) => ({
-          name: param.name,
-          value: param.value,
-          expression: param.expression,
-          stringValue: param.stringValue
-        })) || [],
-        outputParameters: connector.inputOutput.outputParameters?.map((param: any) => ({
-          name: param.name,
-          value: param.value,
-          expression: param.expression,
-          stringValue: param.stringValue
-        })) || []
-      } : undefined
-    };
+    return `${listeners.length} task listener(s) configured`;
   }
 }
 
-// Factory function for bpmn-js module system
-export default {
+// Module export for integration with bpmn-js
+export const flowablePropertiesProvider = {
   __init__: ['flowablePropertiesProvider'],
-  flowablePropertiesProvider: ['type', FlowablePropertiesProvider]
+  flowablePropertiesProvider: ['type', FlowablePropertiesProvider, 'eventBus', 'bpmnFactory', 'elementRegistry', 'translate', 'modeling']
 };

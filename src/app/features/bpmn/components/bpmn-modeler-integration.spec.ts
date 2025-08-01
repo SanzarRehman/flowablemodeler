@@ -1,28 +1,20 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BpmnModelerComponent } from './bpmn-modeler.component';
-import { PropertiesPanelService } from '../../properties/services/properties-panel.service';
-import { FlowablePropertiesService } from '../../properties/services/flowable-properties.service';
+import { BpmnPropertiesPanelComponent } from './bpmn-properties-panel.component';
 import { SharedModule } from '../../../shared/shared-module';
-import { PropertiesModule } from '../../properties/properties-module';
 
 describe('BpmnModelerComponent - Flowable Integration', () => {
   let component: BpmnModelerComponent;
   let fixture: ComponentFixture<BpmnModelerComponent>;
-  let propertiesPanelService: PropertiesPanelService;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [BpmnModelerComponent],
-      imports: [SharedModule, PropertiesModule],
-      providers: [
-        PropertiesPanelService,
-        FlowablePropertiesService
-      ]
+      declarations: [BpmnModelerComponent, BpmnPropertiesPanelComponent],
+      imports: [SharedModule]
     }).compileComponents();
 
     fixture = TestBed.createComponent(BpmnModelerComponent);
     component = fixture.componentInstance;
-    propertiesPanelService = TestBed.inject(PropertiesPanelService);
   });
 
   it('should create component', () => {
@@ -76,14 +68,7 @@ describe('BpmnModelerComponent - Flowable Integration', () => {
                   targetNamespace="http://bpmn.io/schema/bpmn">
   <bpmn:process id="Process_1" isExecutable="true">
     <bpmn:startEvent id="StartEvent_1" />
-    <bpmn:userTask id="UserTask_1" name="Test User Task">
-      <bpmn:extensionElements>
-        <flowable:properties>
-          <flowable:property name="assignee" value="john" />
-          <flowable:property name="async" value="true" />
-        </flowable:properties>
-      </bpmn:extensionElements>
-    </bpmn:userTask>
+    <bpmn:userTask id="UserTask_1" name="Test User Task" flowable:assignee="john" flowable:async="true" />
     <bpmn:endEvent id="EndEvent_1" />
     <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_1" targetRef="UserTask_1" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="UserTask_1" targetRef="EndEvent_1" />
@@ -120,14 +105,13 @@ describe('BpmnModelerComponent - Flowable Integration', () => {
       // Verify that we can export the diagram with Flowable extensions
       const exportedXml = await component.exportDiagram();
       expect(exportedXml).toContain('xmlns:flowable="http://flowable.org/bpmn"');
-      expect(exportedXml).toContain('flowable:properties');
       
     } catch (error) {
       fail(`Failed to import BPMN with Flowable extensions: ${error}`);
     }
   });
 
-  it('should handle element selection and extract Flowable properties', async () => {
+  it('should handle element selection for properties panel', async () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -140,14 +124,7 @@ describe('BpmnModelerComponent - Flowable Integration', () => {
                   xmlns:flowable="http://flowable.org/bpmn" 
                   id="Definitions_1">
   <bpmn:process id="Process_1" isExecutable="true">
-    <bpmn:userTask id="UserTask_1" name="Test User Task">
-      <bpmn:extensionElements>
-        <flowable:properties>
-          <flowable:property name="assignee" value="john" />
-          <flowable:property name="async" value="true" />
-        </flowable:properties>
-      </bpmn:extensionElements>
-    </bpmn:userTask>
+    <bpmn:userTask id="UserTask_1" name="Test User Task" flowable:assignee="john" flowable:async="true" />
   </bpmn:process>
 </bpmn:definitions>`;
 
@@ -160,12 +137,12 @@ describe('BpmnModelerComponent - Flowable Integration', () => {
     expect(userTask).toBeTruthy();
     expect(userTask.businessObject.name).toBe('Test User Task');
 
-    // Simulate element selection
-    propertiesPanelService.updateSelectedElement(userTask);
+    // Simulate element selection through the selection service
+    const selection = modeler!.get('selection') as any;
+    selection.select(userTask);
 
-    // Verify that the properties panel service received the element
-    const selectedElement = propertiesPanelService.getCurrentSelection();
-    expect(selectedElement).toBeTruthy();
-    expect(selectedElement!.element.id).toBe('UserTask_1');
+    // Verify the element is selected
+    const selectedElements = selection.get();
+    expect(selectedElements).toContain(userTask);
   });
 });

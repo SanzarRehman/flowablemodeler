@@ -1,16 +1,17 @@
 import { Component, ElementRef, OnInit, OnDestroy, ViewChild, AfterViewInit } from '@angular/core';
 import BpmnModeler from 'bpmn-js/lib/Modeler';
-import { PropertiesPanelService, SelectedElementInfo } from '../../properties/services/properties-panel.service';
-import { FlowableProperties } from '../../properties/models/flowable-properties.interface';
+import { 
+  BpmnPropertiesPanelModule,
+  BpmnPropertiesProviderModule 
+} from 'bpmn-js-properties-panel';
 import flowableModdleExtension from '../providers/flowable-moddle-extension';
-import flowablePropertiesProviderModule from '../providers/flowable-properties-provider';
+import { flowablePropertiesProvider } from '../providers/flowable-properties-provider';
 
 @Component({
     selector: 'app-bpmn-modeler',
     standalone: false,
     template: `
-    <app-layout style="
-    height: -webkit-fill-available" [showHeader]="true" [showSidebar]="true">
+    <app-layout style="height: -webkit-fill-available" [showHeader]="true" [showSidebar]="true">
       <div slot="header" class="modeler-header">
         <div class="header-info">
           <h2>BPMN Modeler</h2>
@@ -45,12 +46,7 @@ import flowablePropertiesProviderModule from '../providers/flowable-properties-p
       <div class="modeler-canvas" #bpmnContainer></div>
       
       <div slot="sidebar">
-        <app-properties-panel
-          [selectedElement]="selectedElementInfo?.element"
-          [elementType]="selectedElementInfo?.elementType || ''"
-          [properties]="selectedElementInfo?.properties || {}"
-          (propertiesChange)="onPropertiesChange($event)">
-        </app-properties-panel>
+        <app-bpmn-properties-panel #propertiesPanel></app-bpmn-properties-panel>
       </div>
     </app-layout>
   `,
@@ -187,9 +183,9 @@ import flowablePropertiesProviderModule from '../providers/flowable-properties-p
 })
 export class BpmnModelerComponent implements OnInit, AfterViewInit, OnDestroy {
     @ViewChild('bpmnContainer', { static: true }) bpmnContainer!: ElementRef;
+    @ViewChild('propertiesPanel', { static: true }) propertiesPanel: any;
 
     private bpmnModeler!: BpmnModeler;
-    selectedElementInfo: SelectedElementInfo | null = null;
 
     private readonly initialDiagram = `<?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:flowable="http://flowable.org/bpmn" id="Definitions_1" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Flowable Modeler" exporterVersion="1.0.0">
@@ -205,13 +201,10 @@ export class BpmnModelerComponent implements OnInit, AfterViewInit, OnDestroy {
   </bpmndi:BPMNDiagram>
 </bpmn:definitions>`;
 
-    constructor(private propertiesPanelService: PropertiesPanelService) { }
+    constructor() { }
 
     ngOnInit(): void {
-        // Subscribe to selected element changes from properties panel service
-        this.propertiesPanelService.selectedElement$.subscribe(elementInfo => {
-            this.selectedElementInfo = elementInfo;
-        });
+        // Component initialization
     }
 
     ngAfterViewInit(): void {
@@ -226,22 +219,26 @@ export class BpmnModelerComponent implements OnInit, AfterViewInit, OnDestroy {
 
     private async initializeBpmnModeler(): Promise<void> {
         try {
-            // Initialize BPMN modeler with Flowable extensions and drag-and-drop capabilities
+            // Initialize BPMN modeler with Flowable extensions and properties panel support
             this.bpmnModeler = new BpmnModeler({
                 container: this.bpmnContainer.nativeElement,
                 moddleExtensions: {
                     flowable: flowableModdleExtension
                 },
                 additionalModules: [
-                    flowablePropertiesProviderModule
+                    BpmnPropertiesPanelModule,
+                    BpmnPropertiesProviderModule,
+                    flowablePropertiesProvider
                 ]
             });
 
-            // Set the modeler instance in the properties panel service
-            this.propertiesPanelService.setModelerInstance(this.bpmnModeler);
-
             // Import initial diagram
             await this.bpmnModeler.importXML(this.initialDiagram);
+
+            // Initialize properties panel with the modeler
+            if (this.propertiesPanel) {
+                this.propertiesPanel.setModeler(this.bpmnModeler);
+            }
 
             // Set up event listeners for interactions
             this.setupEventListeners();
@@ -251,6 +248,8 @@ export class BpmnModelerComponent implements OnInit, AfterViewInit, OnDestroy {
 
             // Zoom to fit the initial diagram
             this.zoomToFit();
+
+            console.log('BPMN Modeler with Properties Panel initialized successfully');
 
         } catch (error) {
             console.error('Error initializing BPMN modeler:', error);
@@ -275,25 +274,14 @@ export class BpmnModelerComponent implements OnInit, AfterViewInit, OnDestroy {
     private setupEventListeners(): void {
         const eventBus = this.bpmnModeler.get('eventBus') as any;
 
-        // Listen for element selection changes
+        // Listen for element selection changes - properties panel will handle this automatically
         eventBus.on('selection.changed', (event: any) => {
-            const selectedElements = event.newSelection;
-            if (selectedElements && selectedElements.length === 1) {
-                // Single element selected - update properties panel
-                this.propertiesPanelService.updateSelectedElement(selectedElements[0]);
-            } else {
-                // No selection or multiple selection - clear properties panel
-                this.propertiesPanelService.clearSelection();
-            }
+            console.log('Selection changed:', event.newSelection);
         });
 
         // Listen for element modifications
         eventBus.on('element.changed', (event: any) => {
-            // Update properties panel if the changed element is currently selected
-            const currentSelection = this.propertiesPanelService.getCurrentSelection();
-            if (currentSelection && currentSelection.element.id === event.element.id) {
-                this.propertiesPanelService.updateSelectedElement(event.element);
-            }
+            console.log('Element changed:', event.element);
         });
 
         // Listen for shape creation (drag-and-drop result)
@@ -365,10 +353,5 @@ export class BpmnModelerComponent implements OnInit, AfterViewInit, OnDestroy {
 
     getModeler(): BpmnModeler | null {
         return this.bpmnModeler || null;
-    }
-
-    // Handle property changes from the properties panel
-    onPropertiesChange(properties: FlowableProperties): void {
-        this.propertiesPanelService.updateElementProperties(properties);
     }
 }
